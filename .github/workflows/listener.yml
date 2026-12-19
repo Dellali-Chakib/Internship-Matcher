@@ -1,0 +1,96 @@
+{
+  "name": "Phase 7 public preparation (default off)",
+  "on": {
+    "workflow_dispatch": {
+      "inputs": {
+        "mode": {
+          "description": "Controlled synthetic test only; production remains blocked",
+          "type": "choice",
+          "options": [
+            "dry-run",
+            "synthetic",
+            "production"
+          ],
+          "default": "dry-run",
+          "required": true
+        },
+        "batch": {
+          "description": "Optional bounded ID-only batch JSON",
+          "type": "string",
+          "required": false
+        }
+      }
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "concurrency": {
+    "group": "phase7-public-state",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "prepare": {
+      "if": "${{ vars.PHASE7_SMOKE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode != 'production' }}",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 5,
+      "env": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": "src",
+        "GEMINI_API_KEY": ""
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "main",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Validate event as data",
+          "run": "python3 -m internship_matcher.operations.workflow_guard --scope public"
+        },
+        {
+          "name": "Local dry-run readiness",
+          "run": "python3 -m internship_matcher ops cloud"
+        },
+        {
+          "name": "Synthetic state/dispatch tests",
+          "if": "${{ inputs.mode == 'synthetic' }}",
+          "run": "mkdir -p .tmp\npython3 -m unittest discover -s tests -p test_operations.py -v"
+        }
+      ]
+    },
+    "production": {
+      "if": "${{ vars.PHASE11_PRODUCTION_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode == 'production' }}",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 5,
+      "permissions": {
+        "contents": "write"
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "main",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Checked-in production gates and trusted orchestration",
+          "run": "mkdir -p .tmp\npython3 scripts/public_listener.py",
+          "env": {
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": "src",
+            "GITHUB_TOKEN": "${{ github.token }}",
+            "PRIVATE_DISPATCH_TOKEN": "${{ secrets.PRIVATE_DISPATCH_TOKEN }}",
+            "DISPATCH_APP_ID": "${{ vars.DISPATCH_APP_ID }}",
+            "DISPATCH_INSTALLATION_ID": "${{ vars.DISPATCH_INSTALLATION_ID }}",
+            "DISPATCH_APP_PRIVATE_KEY": "${{ secrets.DISPATCH_APP_PRIVATE_KEY }}"
+          }
+        }
+      ]
+    }
+  }
+}

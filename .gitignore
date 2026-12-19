@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Phase 1 development snapshots/locks; future durable Actions adapter is separate.
+.local-state*/
+
+# Phase 7 isolated Git remotes and operational scratch
+.tmp/
+.ops-local/

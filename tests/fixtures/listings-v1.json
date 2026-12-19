@@ -1,0 +1,23 @@
+[
+  {
+    "source": "Synthetic fixture",
+    "company_name": "Example Company",
+    "id": "12345678-1234-4234-8234-123456789abc",
+    "title": "Software Engineering Intern",
+    "active": true,
+    "date_updated": 1735689600,
+    "is_visible": true,
+    "date_posted": 1735689600,
+    "url": "https://example.com/jobs/123",
+    "locations": [
+      "Remote"
+    ],
+    "company_url": "",
+    "terms": [
+      "Summer 2027"
+    ],
+    "sponsorship": "Other",
+    "category": "Software",
+    "degrees": []
+  }
+]

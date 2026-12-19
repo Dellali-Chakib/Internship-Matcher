@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools==75.8.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "internship-matcher"
+version = "0.1.0"
+description = "Read-only original-upstream listener and snapshot validation"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+internship-matcher = "internship_matcher.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
