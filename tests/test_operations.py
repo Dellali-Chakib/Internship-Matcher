@@ -32,6 +32,17 @@ class Fixture(unittest.TestCase):
     def payload(self):self.listener.check();return self.listener.due()[0]
 
 class ListenerTests(Fixture):
+    def test_hosted_budget_survives_refresh_and_ambiguous_attempts(self):
+        class Transport:
+            def send(self,p):raise OpsError('dispatch_ambiguous_timeout')
+        self.listener.check()
+        for count in (1,1,0):
+            other=Listener(self.backend(),self.source,clock=lambda:self.now)
+            other.check()
+            self.assertEqual(len(other.deliver(Transport())),count)
+            self.now+=timedelta(minutes=6)
+        with self.assertRaises(OpsError):other.deliver(Transport(),daily_runs=3)
+
     def test_initial_fresh_queue(self):self.assertEqual(self.listener.check()['queued'],1)
     def test_independent_runner_restore(self):self.listener.check();self.assertEqual(len(self.backend().read()[1]['data']['queue']),1)
     def test_unchanged_no_full_download(self):self.listener.check();self.listener.check();self.assertEqual(self.source.downloads,1)

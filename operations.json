@@ -6,15 +6,15 @@
   "free_allowances_verified": false,
   "account_spending_stop_verified": false,
   "state_branch": "ops-state",
-  "max_batch_size": 20,
-  "max_daily_private_runs": 10,
+  "max_batch_size": 2,
+  "max_daily_private_runs": 2,
   "max_private_minutes_per_day": 30,
-  "estimated_minutes_per_run": 3,
+  "estimated_minutes_per_run": 15,
   "max_daily_new_pdfs": 10,
   "state_bytes_limit": 67108864,
   "operational_retention_days": 7,
   "jd_cache_hours": 6,
   "max_run_seconds": 600,
   "cross_repository_risk_accepted": false,
-  "dispatch_authentication": "app"
+  "dispatch_authentication": "fine_grained_pat"
 }

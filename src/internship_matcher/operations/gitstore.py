@@ -42,6 +42,7 @@ def object_ref(raw,suffix='json'):
     return sha(raw)+'.'+suffix
 
 class GitStore:
+    _ref = BRANCH
     def __init__(self,remote,scope,*,scratch,validator=None,initialize=False,allow_network=False,token=None,branch=BRANCH,open_response=None):
         if scope not in REPOSITORIES or branch!=BRANCH:raise OpsError('state_identity_rejected')
         self.scope=scope;self.repository=REPOSITORIES[scope];self.remote=str(remote);self.scratch=Path(scratch);self.validator=validator or (lambda _:None);self.initialize=initialize;self.token=token;self.open_response=open_response;self._visibility_verified=False
@@ -70,7 +71,7 @@ class GitStore:
     def _git(self,repo,args,raw=None,check=True):
         self._safe_scratch();self._safe_config(repo)
         env={k:os.environ[k] for k in ['PATH','SYSTEMROOT','LANG'] if k in os.environ}
-        env.update(GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL='/dev/null',GIT_TERMINAL_PROMPT='0',GIT_AUTHOR_NAME='state-bot',GIT_AUTHOR_EMAIL='state@example.invalid',GIT_COMMITTER_NAME='state-bot',GIT_COMMITTER_EMAIL='state@example.invalid')
+        env.update(GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL='/dev/null',GIT_TERMINAL_PROMPT='0',GIT_AUTHOR_NAME='Dellali-Chakib',GIT_AUTHOR_EMAIL='198654377+Dellali-Chakib@users.noreply.github.com',GIT_COMMITTER_NAME='Dellali-Chakib',GIT_COMMITTER_EMAIL='198654377+Dellali-Chakib@users.noreply.github.com')
         if self.token and self.remote.startswith('https://'):
             import base64
             env.update(GIT_CONFIG_COUNT='1',GIT_CONFIG_KEY_0='http.https://github.com/.extraheader',GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+base64.b64encode(('x-access-token:'+self.token).encode()).decode())
@@ -107,7 +108,7 @@ class GitStore:
         except Exception:raise OpsError('private_visibility_unverified') from None
     def _restore(self,repo):
         self._verify_visibility()
-        refs=self._git(repo,['ls-remote',self.remote,'refs/heads/'+BRANCH]).stdout.split()
+        refs=self._git(repo,['ls-remote',self.remote,'refs/heads/'+self._ref]).stdout.split()
         if not refs:
             if not self.initialize:raise OpsError('state_branch_missing')
             return None,{'schema_version':1,'scope':self.scope,'repository':self.repository,'generation':0,'data':{},'inventory':{},'transactions':{}},{}
@@ -151,7 +152,7 @@ class GitStore:
                     tree=self._git(repo,['mktree'],''.join(sorted(blobentries)).encode()).stdout.strip().decode();tree_entries.append(f'040000 tree {tree}\tblobs\n')
                 tree=self._git(repo,['mktree'],''.join(sorted(tree_entries)).encode()).stdout.strip().decode()
                 commit=self._git(repo,['commit-tree',tree,*(['-p',head] if head else []),'-m','Operational state checkpoint']).stdout.strip().decode()
-                pushed=self._git(repo,['push',self.remote,commit+':refs/heads/'+BRANCH],check=False)
+                pushed=self._git(repo,['push',self.remote,commit+':refs/heads/'+self._ref],check=False)
                 if pushed.returncode==0:return commit,result
                 # Lost success responses and non-fast-forward writers are retried by replaying
                 # a PURE transaction against current state, never by force-pushing old data.

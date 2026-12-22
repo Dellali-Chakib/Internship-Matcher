@@ -17,7 +17,13 @@ ROOT_KEYS={'schema_version','source','records','index','queue','outbox','checked
 
 def validate_state(s):
     if not s:return
-    if not isinstance(s,dict) or set(s)!=ROOT_KEYS or type(s['schema_version']) is not int or s['schema_version']!=1:raise OpsError('invalid_public_state')
+    if not isinstance(s,dict) or set(s)-{'dispatch_budget'}!=ROOT_KEYS or type(s['schema_version']) is not int or s['schema_version']!=1:raise OpsError('invalid_public_state')
+    if 'dispatch_budget' in s:
+        budget=s['dispatch_budget']
+        if (not isinstance(budget,dict) or set(budget)!={'day','attempts'}
+                or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}',str(budget['day']))
+                or type(budget['attempts']) is not int or not 0<=budget['attempts']<=2):
+            raise OpsError('invalid_dispatch_budget')
     if set(s['source'])!={'commit','blob'} or not all(valid_sha(v) for v in s['source'].values()):raise OpsError('invalid_source_identity')
     for row in s['records']:
         if set(row)-FIELDS:raise OpsError('public_field_not_allowed')
@@ -91,13 +97,23 @@ class Listener:
             p={'schema_version':1,'batch_id':batch,'source_repository':SOURCE,'upstream_repository':UPSTREAM,'upstream_branch':'dev','source_commit':s['source']['commit'],'source_blob':s['source']['blob'],'queue_commit':head,'candidate_ids':ids,'created_at':now.isoformat(),'trigger_reason':'due_recovery' if receipt else 'retry' if b['attempts'] else 'new_candidates'}
             payloads.append(validate_dispatch(p,now))
         return payloads[:2]
-    def deliver(self,transport):
+    def deliver(self,transport,*,daily_runs=2):
+        # Reserve worst-case 15 minutes for each dispatch before any request.
+        if type(daily_runs) is not int or not 1<=daily_runs<=2:
+            raise OpsError('invalid_dispatch_limit')
         results=[]
-        for p in self.due():
+        for p in self.due()[:1]:
             # Persist intent BEFORE transport. An interrupted request remains due again.
             def reserve(s,_):
                 b=s['outbox'][p['batch_id']]
                 if b['next_attempt_at']>self.clock().timestamp() and b['receipt'] is None:return False
+                day=self.clock().date().isoformat()
+                budget=s.get('dispatch_budget')
+                if budget and budget['day']>day:return False
+                if not budget or budget['day']!=day:
+                    budget=s['dispatch_budget']={'day':day,'attempts':0}
+                if budget['attempts']>=daily_runs:return False
+                budget['attempts']+=1
                 b['attempts']+=1;b['timestamps']['dispatch_requested_at']=self.clock().isoformat();b['status']='ambiguous';b['next_attempt_at']=self.clock().timestamp()+300;return True
             _,admitted=self.store.transact(reserve)
             if not admitted:continue
