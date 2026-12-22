@@ -1,0 +1,18 @@
+{
+  "name": "Closed dispatch acceptance",
+  "on": {"workflow_dispatch": {"inputs": {"ticket": {"type": "string", "required": true}}}},
+  "permissions": {},
+  "concurrency": {"group": "deployment-proof", "cancel-in-progress": false},
+  "jobs": {
+    "send": {
+      "if": "github.repository_id == '1489352413' && github.actor == 'Dellali-Chakib' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.ticket == vars.PHASE10_PROOF && inputs.ticket == '4d6fba8f-6cc9-4548-bf9b-60701452d2ba'",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 2,
+      "steps": [{
+        "name": "Send one closed deployment proof",
+        "env": {"GH_TOKEN": "${{ secrets.PRIVATE_DISPATCH_TOKEN }}"},
+        "run": "gh api --silent --method POST repos/Dellali-Chakib/Internship-Resumes-Private/actions/workflows/acceptance.yml/dispatches -f ref=main -f 'inputs[ticket]=4d6fba8f-6cc9-4548-bf9b-60701452d2ba'"
+      }]
+    }
+  }
+}
