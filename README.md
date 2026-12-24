@@ -25,3 +25,5 @@ Resume links require authorized access to the separate private resume repository
 Posting age uses the source-reported timestamp, which may differ from employer publication time.
 Discovery data: [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships); no affiliation implied.
 <!-- INTERNSHIP_TABLE_END -->
+
+Synthetic cross-repository receipt and publication test. No real listings.
