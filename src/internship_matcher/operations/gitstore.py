@@ -114,19 +114,32 @@ class GitStore:
             return None,{'schema_version':1,'scope':self.scope,'repository':self.repository,'generation':0,'data':{},'inventory':{},'transactions':{}},{}
         head=refs[0].decode()
         if not re.fullmatch('[0-9a-f]{40}',head):raise OpsError('unsupported_git_identity')
-        self._git(repo,['fetch','--depth=1','--no-tags',self.remote,head])
+        # Always ask the remote for its head. Reuse only immutable objects that
+        # have already passed inventory and content checks in this replica.
+        if getattr(self,'_loaded_head',None)!=head:
+            self._git(repo,['fetch','--depth=1','--no-tags',self.remote,head])
         files={}
+        objects={}
+        previous=getattr(self,'_objects',{})
         for line in self._git(repo,['ls-tree','-r',head]).stdout.splitlines():
             meta,path=line.split(b'\t');mode,kind,oid=meta.split();path=path.decode()
             if mode!=b'100644' or kind!=b'blob' or not (path=='state.json' or re.fullmatch(r'blobs/[0-9a-f]{64}\.(?:json|pdf)',path)):raise OpsError('unexpected_state_path')
-            if int(self._git(repo,['cat-file','-s',oid.decode()]).stdout)>MAX_BYTES:raise OpsError('state_size_limit')
-            files[path]=self._git(repo,['cat-file','blob',oid.decode()]).stdout
+            cached=previous.get(path)
+            if cached and cached[0]==oid:
+                files[path]=cached[1]
+            else:
+                if int(self._git(repo,['cat-file','-s',oid.decode()]).stdout)>MAX_BYTES:raise OpsError('state_size_limit')
+                files[path]=self._git(repo,['cat-file','blob',oid.decode()]).stdout
+            objects[path]=(oid,files[path])
         if sum(map(len,files.values()))>MAX_BYTES:raise OpsError('state_size_limit')
         doc=decode(files.pop('state.json',b''));seal=doc.pop('seal',None)
         if seal!=digest(doc) or set(doc)!={'schema_version','scope','repository','generation','data','inventory','transactions'} or type(doc['schema_version']) is not int or doc['schema_version']!=1 or type(doc['generation']) is not int or doc['generation']<0 or doc['scope']!=self.scope or doc['repository']!=self.repository:raise OpsError('invalid_state_identity_or_checksum')
         if doc['inventory']!={k:sha(v) for k,v in files.items()} or any(k!='blobs/'+object_ref(v,k.rsplit('.',1)[-1]) for k,v in files.items()):raise OpsError('artifact_integrity_failure')
         if self.scope=='public' and (files or any(not public_result(v) for v in doc['transactions'].values())):raise OpsError('public_binary_or_transaction_data_forbidden')
-        self.validator(doc['data']);return head,doc,files
+        self.validator(doc['data'])
+        self._objects=objects
+        self._loaded_head=head
+        return head,doc,files
     def read(self):
         with self._replica() as repo:
             return self._restore(repo)
@@ -145,7 +158,12 @@ class GitStore:
                 doc['transactions']=dict(list(doc['transactions'].items())[-256:]);doc['seal']=digest(doc)
                 entries=[]
                 for path,raw in {'state.json':canonical(doc),**files}.items():
-                    oid=self._git(repo,['hash-object','-w','--stdin'],raw).stdout.strip().decode();entries.append((path,oid))
+                    cached=getattr(self,'_objects',{}).get(path)
+                    if cached and raw==cached[1]:
+                        oid=cached[0].decode()
+                    else:
+                        oid=self._git(repo,['hash-object','-w','--stdin'],raw).stdout.strip().decode()
+                    entries.append((path,oid))
                 blobentries=[f'100644 blob {oid}\t{path[6:]}\n' for path,oid in entries if path.startswith('blobs/')]
                 tree_entries=[f'100644 blob {oid}\t{path}\n' for path,oid in entries if not path.startswith('blobs/')]
                 if blobentries:

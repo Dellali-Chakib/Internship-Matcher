@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "production_enabled": false,
-  "cloud_execution_authorized": false,
-  "remote_writes_authorized": false,
-  "free_allowances_verified": false,
-  "account_spending_stop_verified": false,
+  "production_enabled": true,
+  "cloud_execution_authorized": true,
+  "remote_writes_authorized": true,
+  "free_allowances_verified": true,
+  "account_spending_stop_verified": true,
   "state_branch": "ops-state",
   "max_batch_size": 2,
   "max_daily_private_runs": 2,
@@ -15,6 +15,6 @@
   "operational_retention_days": 7,
   "jd_cache_hours": 6,
   "max_run_seconds": 600,
-  "cross_repository_risk_accepted": false,
+  "cross_repository_risk_accepted": true,
   "dispatch_authentication": "fine_grained_pat"
 }

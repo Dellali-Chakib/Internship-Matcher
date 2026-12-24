@@ -27,6 +27,19 @@ def projection(r,sequence=1,**kw):
     return {**dict(schema_version=1,listing_id=r['id'],company=r['company_name'],role=r['title'],locations=r['locations'],application_url=r['url'],source_posted_at=r['date_posted'],ats='workday',private_url=private_link('c'*40,'blobs/'+'d'*64+'.pdf'),source_commit='a'*40,source_blob='b'*40,listing_fingerprint=content_fingerprint(r),generation=digest({'id':r['id'],'sequence':sequence}),sequence=sequence,action='upsert',environment='synthetic'),**kw}
 
 class ContractTests(unittest.TestCase):
+    def test_portfolio_survives_dashboard_replacement(self):
+        doc=(Path(__file__).resolve().parents[1]/'README.md').read_text()
+        before,after=doc.split(START)[0],doc.split(END)[1]
+        self.assertIn('mermaid',after)
+        for health in ('healthy','degraded'):
+            generated=section([],target_term='Summer 2027',as_of=1,source_checked=1,published=1,health=health,environment='production')
+            doc=replace(doc,generated)
+            self.assertTrue(validate(doc))
+            self.assertEqual(doc,before+START+'\n'+generated+END+after)
+            self.assertEqual(replace(doc,generated),doc)
+            self.assertIn('No currently verified',doc)
+        self.assertIn('unavailable',doc)
+
     def test_valid(self):validate_projection(projection(row()))
     def test_unexpected_and_private_fields(self):
         for key in ['email','gpa','citizenship','sponsorship','score','raw_profile','raw_gemini','skills','notification','application_history','secret','nested']:

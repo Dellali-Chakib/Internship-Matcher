@@ -25,15 +25,21 @@ def age(seconds):
     minutes=int(seconds//60)
     return '&lt;1m' if minutes<1 else str(minutes)+'m' if minutes<60 else str(minutes//60)+'h'+(' '+str(minutes%60)+'m' if minutes%60 else '')
 def stamp(value):return datetime.fromtimestamp(value,UTC).strftime('%Y-%m-%d %H:%M UTC') if value is not None else 'Not yet verified'
+def row(p,as_of):
+    cells=[escape(p['company']),escape(p['role']),'<br>'.join(escape(v) for v in p['locations']),
+           ATS[p['ats']],link('PDF',p['private_url']),link('Apply',p['application_url']),
+           age(as_of-p['source_posted_at'])]
+    return '| '+' | '.join(cells)+' |'
+
 def section(rows,*,target_term,as_of,source_checked,published,health,environment):
-    lines=['## '+escape(target_term)+' Internships','', 'Fresh internship opportunities with corresponding private resume links.','']
+    lines=['## '+escape(target_term)+' Internships','', 'Newest first · Source age at the time of the last update.','']
     if environment=='synthetic':lines+=['**SYNTHETIC PREVIEW — fictional opportunities; links are not live.**','']
     lines+=['Last successful source check: '+stamp(source_checked),'', 'Last successful publication: '+stamp(published),'','Age as of: '+stamp(as_of)+' | Active opportunities: '+str(len(rows)), '', 'Status: '+{'healthy':'Source verified','degraded':'Source check unavailable; showing nonexpired last-known results','not_checked':'Source not yet checked'}[health], '']
     lines+=[COLUMNS,'| --- | --- | --- | --- | --- | --- | --- |']
     for p in sorted(rows,key=lambda v:(-v['source_posted_at'],v['listing_id'])):
-        lines+=['| '+' | '.join([escape(p['company']),escape(p['role']),'<br>'.join(escape(v) for v in p['locations']),ATS[p['ats']],link('PDF',p['private_url']),link('Apply',p['application_url']),age(as_of-p['source_posted_at'])])+' |']
+        lines.append(row(p,as_of))
     if not rows:lines+=['','No currently verified opportunities within the configured freshness window.']
-    lines+=['','Resume links require authorized access to the separate private resume repository.','Posting age uses the source-reported timestamp, which may differ from employer publication time.','Discovery data: [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships); no affiliation implied.']
+    lines+=['','PDF links require access to the private repository. Source posting time may differ from employer publication time.']
     return '\n'.join(lines)+'\n'
 def replace(document,generated):
     if not isinstance(document,str) or len(document.encode())>2000000 or document.count(START)!=1 or document.count(END)!=1 or document.index(START)>document.index(END):raise OpsError('readme_markers_invalid')

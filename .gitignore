@@ -228,3 +228,16 @@ __marimo__/
 # Phase 7 isolated Git remotes and operational scratch
 .tmp/
 .ops-local/
+
+# Local credentials and generated output
+.env.*
+*.pem
+*.key
+*.pdf
+*.aux
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+/data/
+*.tex
+*.log

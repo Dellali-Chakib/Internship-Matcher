@@ -92,6 +92,8 @@ class Listener:
         if not s:return []
         for batch,b in sorted(s['outbox'].items(),key=lambda pair:(-max((r['original_posted_at'] for r in s['queue'] if r['id'] in pair[1]['ids']),default=0),pair[0])):
             receipt=b['receipt'];deadline=receipt['next_wake_at'] if receipt else b['next_attempt_at']
+            if receipt and deadline is not None:
+                deadline=max(deadline,b['next_attempt_at'] or 0)
             ids=[r['id'] for r in s['queue'] if r['id'] in b['ids'] and r['content_fingerprint']==b['inputs'][r['id']] and 0<=now.timestamp()-r['original_posted_at']<self.policy.max_age_hours*3600 and r['active'] and r['is_visible']]
             if not ids or b['status'] in {'expired','blocked'} or deadline is None or deadline>now.timestamp() or b['attempts']>=6:continue
             p={'schema_version':1,'batch_id':batch,'source_repository':SOURCE,'upstream_repository':UPSTREAM,'upstream_branch':'dev','source_commit':s['source']['commit'],'source_blob':s['source']['blob'],'queue_commit':head,'candidate_ids':ids,'created_at':now.isoformat(),'trigger_reason':'due_recovery' if receipt else 'retry' if b['attempts'] else 'new_candidates'}
@@ -106,7 +108,8 @@ class Listener:
             # Persist intent BEFORE transport. An interrupted request remains due again.
             def reserve(s,_):
                 b=s['outbox'][p['batch_id']]
-                if b['next_attempt_at']>self.clock().timestamp() and b['receipt'] is None:return False
+                if (b['status'] in {'blocked','expired'} or b['next_attempt_at'] is None
+                        or b['next_attempt_at']>self.clock().timestamp() or b['attempts']>=6):return False
                 day=self.clock().date().isoformat()
                 budget=s.get('dispatch_budget')
                 if budget and budget['day']>day:return False
@@ -122,7 +125,9 @@ class Listener:
             def finish(s,_):
                 b=s['outbox'][p['batch_id']]
                 if status=='accepted':b['timestamps']['dispatch_accepted_at']=self.clock().isoformat()
-                if b['status']!='received':b.update(status=status,last_error=code,next_attempt_at=self.clock().timestamp()+max(300,getattr(transport,'retry_after',0)))
+                if b['status']!='received':
+                    delay=max(300*2**(b['attempts']-1),getattr(transport,'retry_after',0))
+                    b.update(status=status,last_error=code,next_attempt_at=self.clock().timestamp()+delay)
             self.store.transact(finish);results.append({'batch_id':p['batch_id'],'status':status})
         return results
     def receipt(self,value):

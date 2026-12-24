@@ -1,10 +1,10 @@
 {
-  "name": "Phase 7 public preparation (default off)",
+  "name": "Internship feed and dashboard",
   "on": {
     "workflow_dispatch": {
       "inputs": {
         "mode": {
-          "description": "Controlled synthetic test only; production remains blocked",
+          "description": "Run a source check and deliver due work in production mode",
           "type": "choice",
           "options": [
             "dry-run",
@@ -73,12 +73,12 @@
         {
           "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
           "with": {
-            "ref": "main",
+            "ref": "${{ github.sha }}",
             "persist-credentials": false
           }
         },
         {
-          "name": "Checked-in production gates and trusted orchestration",
+          "name": "Reconcile source and dashboard",
           "run": "mkdir -p .tmp\npython3 scripts/public_listener.py",
           "env": {
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -87,7 +87,8 @@
             "PRIVATE_DISPATCH_TOKEN": "${{ secrets.PRIVATE_DISPATCH_TOKEN }}",
             "DISPATCH_APP_ID": "${{ vars.DISPATCH_APP_ID }}",
             "DISPATCH_INSTALLATION_ID": "${{ vars.DISPATCH_INSTALLATION_ID }}",
-            "DISPATCH_APP_PRIVATE_KEY": "${{ secrets.DISPATCH_APP_PRIVATE_KEY }}"
+            "DISPATCH_APP_PRIVATE_KEY": "${{ secrets.DISPATCH_APP_PRIVATE_KEY }}",
+            "PHASE11_PRODUCTION_ENABLED": "${{ vars.PHASE11_PRODUCTION_ENABLED }}"
           }
         }
       ]

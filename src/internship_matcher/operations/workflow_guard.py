@@ -9,6 +9,15 @@ from .contracts import validate_dispatch
 from .gitstore import OpsError,REPOSITORIES
 
 def validate_event(event,environment,now,scope,*,allow_production=False):
+    if environment.get('GITHUB_EVENT_NAME')=='schedule':
+        trusted=(scope=='public' and allow_production and event.get('schedule')=='2-59/5 * * * *'
+                 and not event.get('inputs') and environment.get('GITHUB_REF')=='refs/heads/main'
+                 and environment.get('GITHUB_REPOSITORY')==REPOSITORIES['public']
+                 and environment.get('GITHUB_ACTOR')=='Dellali-Chakib'
+                 and environment.get('GITHUB_RUN_ATTEMPT')=='1'
+                 and environment.get('GITHUB_WORKFLOW_REF')==REPOSITORIES['public']+'/.github/workflows/listener.yml@refs/heads/main')
+        if not trusted:raise OpsError('untrusted_schedule')
+        return {'mode':'production'}
     if environment.get('GITHUB_EVENT_NAME')!='workflow_dispatch' or environment.get('GITHUB_REF')!='refs/heads/main' or environment.get('GITHUB_REPOSITORY')!=REPOSITORIES[scope]:raise OpsError('untrusted_workflow_context')
     approved=environment.get('APPROVED_DISPATCH_ACTOR','')
     if approved and not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,98}\[bot\]',approved):raise OpsError('invalid_approved_app_actor')

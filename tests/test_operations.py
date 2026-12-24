@@ -69,6 +69,18 @@ class ListenerTests(Fixture):
         self.listener.deliver(Accepted());self.now+=timedelta(seconds=301);self.assertTrue(self.listener.due())
     def test_receipt_wake_unchanged(self):
         payload=self.payload();self.listener.receipt({'schema_version':1,'batch_id':payload['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':self.now.timestamp()+600});self.assertFalse(self.listener.due());self.now+=timedelta(seconds=601);self.listener.check();self.assertTrue(self.listener.due())
+    def test_due_wake_respects_new_rate_limit(self):
+        p=self.payload()
+        self.listener.receipt({'schema_version':1,'batch_id':p['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':self.now.timestamp()})
+        class Limited:
+            retry_after=1200
+            def send(self,payload):raise OpsError('dispatch_rate_limited')
+        self.listener.deliver(Limited())
+        self.now+=timedelta(seconds=600)
+        self.assertFalse(self.listener.due())
+        self.now+=timedelta(seconds=601)
+        self.assertTrue(self.listener.due())
+
     def test_receipt_completion_no_empty_wake(self):
         p=self.payload();self.listener.receipt({'schema_version':1,'batch_id':p['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':None});self.now+=timedelta(seconds=600);self.assertFalse(self.listener.due())
     def test_empty_source_queue_no_dispatch(self):self.source.rows=[row(active=False)];self.listener.check();self.assertEqual(self.listener.deliver(None),[])

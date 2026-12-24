@@ -1,4 +1,4 @@
-"""Dormant future runner entry point. All actual operations blocked by checked-in gates."""
+"""Public source reconciliation and bounded private dispatch."""
 import json
 import os
 import sys
@@ -12,7 +12,7 @@ from internship_matcher.upstream import UpstreamClient
 
 def main():
     config=json.loads(Path('operations.json').read_text())
-    if not all(config.get(k) is True for k in ['production_enabled','cloud_execution_authorized','remote_writes_authorized','free_allowances_verified','account_spending_stop_verified']):print(json.dumps({'status':'production_disabled','remote_calls':0}));return 6
+    if os.getenv('PHASE11_PRODUCTION_ENABLED')!='true' or not all(config.get(k) is True for k in ['production_enabled','cloud_execution_authorized','remote_writes_authorized','free_allowances_verified','account_spending_stop_verified']):print(json.dumps({'status':'production_disabled','remote_calls':0}));return 6
     try:
         now=datetime.now(UTC);event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text());validate_event(event,os.environ,now,'public',allow_production=True)
         token=os.environ.get('GITHUB_TOKEN')
@@ -37,6 +37,7 @@ def main():
             elif config.get('dispatch_authentication')=='fine_grained_pat':dispatch_token=os.environ.get('PRIVATE_DISPATCH_TOKEN')
             transport=WorkflowDispatch(clock=lambda:datetime.now(UTC),enabled=True,authorized=True,token=dispatch_token);result['deliveries']=listener.deliver(transport,daily_runs=min(2,config["max_daily_private_runs"]))
         else:result['dispatch']='disabled_pending_risk_acceptance'
-        print(json.dumps(result));return 0
+        print(json.dumps(result))
+        return 4 if any(item['status']=='blocked' for item in result.get('deliveries',[])) else 0
     except Exception as exc:print(json.dumps({'status':'blocked','code':getattr(exc,'code','listener_runner_failure')}));return 4
 if __name__=='__main__':raise SystemExit(main())
