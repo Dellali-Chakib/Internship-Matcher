@@ -2,7 +2,7 @@
 
 A Python pipeline that turns a fast-moving internship feed into a short list of applications to review. Each row pairs the employer’s application with the exact one-page résumé prepared for that opening. The applicant reviews the PDF and submits manually.
 
-**Status** · Launch verification in progress. The table shows the last successful snapshot. Check the [listener history](https://github.com/Dellali-Chakib/Internship-Matcher/actions/workflows/listener.yml) before relying on older results.
+**Status** · The listener is scheduled every five minutes. GitHub can delay runs. Unchanged snapshots refresh at most hourly. Check the [listener history](https://github.com/Dellali-Chakib/Internship-Matcher/actions/workflows/listener.yml) before relying on older results.
 
 <!-- INTERNSHIP_TABLE_START -->
 ## Summer 2027 Internships

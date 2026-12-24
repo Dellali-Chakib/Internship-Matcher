@@ -190,3 +190,19 @@ class MixedBatchExpiryTests(Fixture):
     def test_partial_expiry_does_not_recreate_already_acknowledged_work(self):
         self.source.rows=[row(1,date_posted=int(NOW.timestamp())-86300),row(2)]
         p=self.payload();self.listener.receipt({'schema_version':1,'batch_id':p['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':None});self.now+=timedelta(seconds=200);self.listener.check();self.assertFalse(self.listener.due());self.assertEqual(len(self.store.read()[1]['data']['outbox']),1)
+
+class DispatchCapacityTests(Fixture):
+    def test_deferred_batch_survives_until_second_window(self):
+        self.source.rows=[row(i) for i in range(1,24)]
+        self.listener.check()
+        calls=[]
+        class Accepted:
+            def send(self,p):
+                calls.append(p['batch_id'])
+                return 'accepted'
+        self.listener.deliver(Accepted(),daily_runs=1)
+        self.assertTrue(self.listener.due())
+        self.assertFalse(self.listener.deliver(Accepted(),daily_runs=1))
+        self.listener.deliver(Accepted(),daily_runs=2)
+        self.assertEqual(len(set(calls)),2)
+        self.assertEqual(self.store.read()[1]['data']['dispatch_budget']['attempts'],2)

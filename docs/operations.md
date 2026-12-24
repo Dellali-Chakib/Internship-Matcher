@@ -10,7 +10,7 @@ From the root, set `PYTHONPATH=src`. Use `python3 -m internship_matcher check --
 
 Only reviewed main-branch code should have access to repository secrets. The listener uses the repository workflow token for public state and README writes. The dispatch token is restricted to Actions write on the intended private repository. This permission extends beyond a single workflow. Keep it out of pull requests and untrusted code. No provider credentials belong here.
 
-The listener reserves each delivery before calling the workflow API. It limits dispatch to two attempts per UTC day, including ambiguous requests. Receipts distinguish intake from completion. Larger bursts can outlast the freshness window. Public metadata checks continue independently of private capacity.
+The listener reserves each delivery before calling the workflow API. It limits dispatch to two attempts per UTC day, including ambiguous requests. One attempt is reserved until 12:00 UTC to spread coverage across the day. Receipts distinguish intake from completion. Larger bursts can outlast the freshness window. Public metadata checks continue independently of private capacity.
 
 ## Recovery
 

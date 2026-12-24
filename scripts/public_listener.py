@@ -35,7 +35,10 @@ def main():
                 from internship_matcher.operations.app_token import AppToken
                 dispatch_token=AppToken(os.environ.get('DISPATCH_APP_ID'),os.environ.get('DISPATCH_INSTALLATION_ID'),os.environ.get('DISPATCH_APP_PRIVATE_KEY'),clock=lambda:datetime.now(UTC)).mint()
             elif config.get('dispatch_authentication')=='fine_grained_pat':dispatch_token=os.environ.get('PRIVATE_DISPATCH_TOKEN')
-            transport=WorkflowDispatch(clock=lambda:datetime.now(UTC),enabled=True,authorized=True,token=dispatch_token);result['deliveries']=listener.deliver(transport,daily_runs=min(2,config["max_daily_private_runs"]))
+            transport=WorkflowDispatch(clock=lambda:datetime.now(UTC),enabled=True,authorized=True,token=dispatch_token)
+            # Keep one slot for newer jobs instead of draining the day on a single burst.
+            ceiling=1 if now.hour < 12 else 2
+            result['deliveries']=listener.deliver(transport,daily_runs=min(ceiling,config["max_daily_private_runs"]))
         else:result['dispatch']='disabled_pending_risk_acceptance'
         print(json.dumps(result))
         return 4 if any(item['status']=='blocked' for item in result.get('deliveries',[])) else 0
