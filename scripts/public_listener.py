@@ -18,7 +18,8 @@ def main():
         token=os.environ.get('GITHUB_TOKEN')
         if not token:raise OpsError('state_credentials_missing')
         store=GitStore('https://github.com/Dellali-Chakib/Internship-Matcher.git','public',scratch=Path('.tmp/cloud-public'),initialize=True,allow_network=True,token=token,validator=validate_state)
-        listener=Listener(store,UpstreamClient(token=token),clock=lambda:datetime.now(UTC))
+        from internship_matcher.freshness import FilterPolicy
+        listener=Listener(store,UpstreamClient(token=token),policy=FilterPolicy(us_software_only=True),clock=lambda:datetime.now(UTC))
         from internship_matcher.publication.repository import PublicationRepository,reconcile,source_view
         target=PublicationRepository('https://github.com/Dellali-Chakib/Internship-Matcher.git',scratch=Path('.tmp/cloud-publication'),allow_network=True,authorized=True,token=token)
         publication_policy=json.loads(Path('publication.json').read_text())

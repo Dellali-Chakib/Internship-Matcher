@@ -25,6 +25,8 @@ No currently verified opportunities within the configured freshness window.
 PDF links require access to the private repository. Source posting time may differ from employer publication time.
 <!-- INTERNSHIP_TABLE_END -->
 
+The public table lists ready opportunities. The [private dashboard](https://github.com/Dellali-Chakib/Internship-Resumes-Private/blob/main/DASHBOARD.md) also includes pending and review cases. A PDF link appears after private validation and publication. Open **Details** there to track your application in its private issue.
+
 ## How it works
 
 ```mermaid

@@ -31,6 +31,8 @@ class FilterPolicy:
     ambiguous_roles: str = "review"  # review, include, exclude.
     extra_role_terms: tuple[str, ...] = ()  # Literal phrases, not untrusted regex.
 
+    us_software_only: bool = False
+
     def __post_init__(self):
         if (isinstance(self.max_age_hours, bool) or not isinstance(self.max_age_hours, (int, float))
                 or not math.isfinite(self.max_age_hours) or not 0 < self.max_age_hours <= 8760
@@ -101,6 +103,10 @@ class PreliminaryFilter:
             uncertainties.append("terms_unknown")
             if self.policy.unknown_terms == "exclude":
                 exclusions.append("unknown_terms_policy")
+        if self.policy.us_software_only:
+            from .software_scope import in_scope
+            if not in_scope(row.get('category'),row['title'],row.get('locations')):
+                exclusions.append('outside_software_us_scope')
         role, role_reason = self.role(row)
         if role == "irrelevant":
             exclusions.append("role_clearly_irrelevant")
