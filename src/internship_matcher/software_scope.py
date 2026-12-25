@@ -9,11 +9,17 @@ NEGATIVE = re.compile(r'\b(?:product manage\w*|project manage\w*|program manage\
 DEVELOPMENT = re.compile(r'\b(?:software(?: systems)? (?:develop\w*|engineer\w*|test\w*)|(?:full[ -]?stack|front[ -]?end|back[ -]?end|web|mobile|application|ios|android) (?:develop\w*|engineer\w*)|swe|sde)\b', re.I)
 
 def us_locations(locations):
+    locations = locations or []
+    # Some sources put the arrangement and country in separate array entries.
+    if any(re.fullmatch(r'(?:fully |100% )?remote(?: only)?',item.strip(),re.I) for item in locations):
+        if not any(re.search(r'\b(?:hybrid|on[- ]?site)\b',item,re.I) for item in locations):
+            return []
     selected = []
-    for location in locations or ():
+    for location in locations:
         if re.search(r'\b(?:remote|worldwide|global)\b', location, re.I):
             continue
-        parts = [part.strip() for part in location.split(',')]
+        cleaned=re.sub(r'\s*\((?:hybrid|on[- ]?site)\)\s*$','',location,flags=re.I)
+        parts = [part.strip() for part in cleaned.split(',')]
         tail = parts[-1]
         if any(part.lower() in {'canada','australia','uk','united kingdom','ontario','british columbia'} for part in parts[:-1]):
             continue
@@ -31,6 +37,8 @@ def role_route(category, title, locations):
         return 'exclude'
     # A specialization after a dash describes the software team rather than the job family.
     primary = re.split(r'\s+[–—-]\s+', title, maxsplit=1)[0]
+    if re.search(r'\bresearch (?:intern|resident|scientist|fellow)\b',primary,re.I) and not DEVELOPMENT.search(primary):
+        return 'exclude'
     if NEGATIVE.search(primary) or re.search(r'\b(?:product|project|program) manager\b',title,re.I) or not DEVELOPMENT.search(title):
         return 'exclude'
     if normalized_category(category) == 'Software Engineering':
