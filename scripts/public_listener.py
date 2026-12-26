@@ -10,6 +10,10 @@ from internship_matcher.operations.dispatch import WorkflowDispatch
 from internship_matcher.operations.workflow_guard import validate_event
 from internship_matcher.upstream import UpstreamClient
 
+def daily_dispatch_limit(config):
+    """Return the configured daily cap; dispatch timing must not reduce it."""
+    return config['max_daily_private_runs']
+
 def main():
     config=json.loads(Path('operations.json').read_text())
     if os.getenv('PHASE11_PRODUCTION_ENABLED')!='true' or not all(config.get(k) is True for k in ['production_enabled','cloud_execution_authorized','remote_writes_authorized','free_allowances_verified','account_spending_stop_verified']):print(json.dumps({'status':'production_disabled','remote_calls':0}));return 6
@@ -37,9 +41,7 @@ def main():
                 dispatch_token=AppToken(os.environ.get('DISPATCH_APP_ID'),os.environ.get('DISPATCH_INSTALLATION_ID'),os.environ.get('DISPATCH_APP_PRIVATE_KEY'),clock=lambda:datetime.now(UTC)).mint()
             elif config.get('dispatch_authentication')=='fine_grained_pat':dispatch_token=os.environ.get('PRIVATE_DISPATCH_TOKEN')
             transport=WorkflowDispatch(clock=lambda:datetime.now(UTC),enabled=True,authorized=True,token=dispatch_token)
-            # Keep one slot for newer jobs instead of draining the day on a single burst.
-            ceiling=1 if now.hour < 12 else 2
-            result['deliveries']=listener.deliver(transport,daily_runs=min(ceiling,config["max_daily_private_runs"]))
+            result['deliveries']=listener.deliver(transport,daily_runs=daily_dispatch_limit(config))
         else:result['dispatch']='disabled_pending_risk_acceptance'
         print(json.dumps(result))
         return 4 if any(item['status']=='blocked' for item in result.get('deliveries',[])) else 0

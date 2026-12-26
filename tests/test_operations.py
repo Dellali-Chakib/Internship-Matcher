@@ -14,6 +14,7 @@ from internship_matcher.operations.listener import Listener,validate_state
 from internship_matcher.operations.contracts import validate_dispatch,validate_receipt
 from internship_matcher.operations.dispatch import WorkflowDispatch
 from internship_matcher.upstream import Revision,git_blob_sha
+from scripts.public_listener import daily_dispatch_limit
 NOW=datetime(2026,12,9,20,tzinfo=UTC)
 
 def row(n=1,**kw):
@@ -192,17 +193,21 @@ class MixedBatchExpiryTests(Fixture):
         p=self.payload();self.listener.receipt({'schema_version':1,'batch_id':p['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':None});self.now+=timedelta(seconds=200);self.listener.check();self.assertFalse(self.listener.due());self.assertEqual(len(self.store.read()[1]['data']['outbox']),1)
 
 class DispatchCapacityTests(Fixture):
-    def test_deferred_batch_survives_until_second_window(self):
-        self.source.rows=[row(i) for i in range(1,24)]
+    def test_second_dispatch_is_allowed_before_noon_when_budget_remains(self):
+        self.now=NOW.replace(hour=11)
+        config=json.loads(Path('operations.json').read_text())
+        self.source.rows=[row(i,date_posted=int(self.now.timestamp())-60,date_updated=int(self.now.timestamp())-30) for i in range(1,24)]
         self.listener.check()
         calls=[]
         class Accepted:
             def send(self,p):
                 calls.append(p['batch_id'])
                 return 'accepted'
-        self.listener.deliver(Accepted(),daily_runs=1)
+        daily_runs=daily_dispatch_limit(config)
+        self.assertEqual(self.now.hour,11)
+        self.assertEqual(daily_runs,config['max_daily_private_runs'])
+        self.listener.deliver(Accepted(),daily_runs=daily_runs)
         self.assertTrue(self.listener.due())
-        self.assertFalse(self.listener.deliver(Accepted(),daily_runs=1))
-        self.listener.deliver(Accepted(),daily_runs=2)
+        self.listener.deliver(Accepted(),daily_runs=daily_runs)
         self.assertEqual(len(set(calls)),2)
         self.assertEqual(self.store.read()[1]['data']['dispatch_budget']['attempts'],2)
