@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "production_enabled": true,
+  "cloud_execution_authorized": true,
+  "remote_writes_authorized": true,
+  "free_allowances_verified": true,
+  "account_spending_stop_verified": true,
+  "state_branch": "ops-state",
+  "max_batch_size": 12,
+  "max_daily_private_runs": 4,
+  "max_private_minutes_per_day": 60,
+  "max_private_minutes_per_month": 1800,
+  "estimated_minutes_per_run": 15,
+  "max_daily_new_pdfs": 40,
+  "state_bytes_limit": 67108864,
+  "operational_retention_days": 7,
+  "jd_cache_hours": 6,
+  "max_run_seconds": 600,
+  "cross_repository_risk_accepted": true,
+  "dispatch_authentication": "fine_grained_pat"
+}
