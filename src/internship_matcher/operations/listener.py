@@ -105,11 +105,11 @@ class Listener:
             p={'schema_version':1,'batch_id':batch,'source_repository':SOURCE,'upstream_repository':UPSTREAM,'upstream_branch':'dev','source_commit':s['source']['commit'],'source_blob':s['source']['blob'],'queue_commit':head,'candidate_ids':ids,'created_at':now.isoformat(),'trigger_reason':'due_recovery' if receipt else 'retry' if b['attempts'] else 'new_candidates'}
             payloads.append(validate_dispatch(p,now))
         return payloads[:2]
-    def deliver(self,transport,*,daily_runs=2,monthly_minutes=1800,reserved_minutes_per_run=15):
+    def deliver(self,transport,*,daily_runs=2,monthly_minutes=None,reserved_minutes_per_run=15):
         # Reserve worst-case 15 minutes for each dispatch before any request.
         if type(daily_runs) is not int or not 1<=daily_runs<=4:
             raise OpsError('invalid_dispatch_limit')
-        if type(monthly_minutes) is not int or not 15<=monthly_minutes<=1800 or type(reserved_minutes_per_run) is not int or not 1<=reserved_minutes_per_run<=15:
+        if monthly_minutes is not None and (type(monthly_minutes) is not int or not 15<=monthly_minutes<=1800 or type(reserved_minutes_per_run) is not int or not 1<=reserved_minutes_per_run<=15):
             raise OpsError('invalid_dispatch_minute_limit')
         results=[]
         for p in self.due()[:1]:
@@ -124,14 +124,15 @@ class Listener:
                 if not budget or budget['day']!=day:
                     budget=s['dispatch_budget']={'day':day,'attempts':0}
                 if budget['attempts']>=daily_runs:return False
-                month=day[:7];monthly=s.get('monthly_dispatch_budget')
-                if monthly and monthly['month']>month:return False
-                if not monthly or monthly['month']!=month:
-                    prior=budget['attempts']*reserved_minutes_per_run if budget['day']==day else 0
-                    monthly=s['monthly_dispatch_budget']={'month':month,'reserved_minutes':prior}
-                if monthly['reserved_minutes']+reserved_minutes_per_run>monthly_minutes:return False
+                if monthly_minutes is not None:
+                    month=day[:7];monthly=s.get('monthly_dispatch_budget')
+                    if monthly and monthly['month']>month:return False
+                    if not monthly or monthly['month']!=month:
+                        prior=budget['attempts']*reserved_minutes_per_run if budget['day']==day else 0
+                        monthly=s['monthly_dispatch_budget']={'month':month,'reserved_minutes':prior}
+                    if monthly['reserved_minutes']+reserved_minutes_per_run>monthly_minutes:return False
                 budget['attempts']+=1
-                monthly['reserved_minutes']+=reserved_minutes_per_run
+                if monthly_minutes is not None:monthly['reserved_minutes']+=reserved_minutes_per_run
                 b['attempts']+=1;b['timestamps']['dispatch_requested_at']=self.clock().isoformat();b['status']='ambiguous';b['next_attempt_at']=self.clock().timestamp()+300;return True
             _,admitted=self.store.transact(reserve)
             if not admitted:continue
