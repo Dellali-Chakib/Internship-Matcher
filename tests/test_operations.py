@@ -42,7 +42,7 @@ class ListenerTests(Fixture):
             other.check()
             self.assertEqual(len(other.deliver(Transport())),count)
             self.now+=timedelta(minutes=6)
-        with self.assertRaises(OpsError):other.deliver(Transport(),daily_runs=3)
+        with self.assertRaises(OpsError):other.deliver(Transport(),daily_runs=5)
 
     def test_initial_fresh_queue(self):self.assertEqual(self.listener.check()['queued'],1)
     def test_independent_runner_restore(self):self.listener.check();self.assertEqual(len(self.backend().read()[1]['data']['queue']),1)
@@ -193,6 +193,17 @@ class MixedBatchExpiryTests(Fixture):
         p=self.payload();self.listener.receipt({'schema_version':1,'batch_id':p['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':None});self.now+=timedelta(seconds=200);self.listener.check();self.assertFalse(self.listener.due());self.assertEqual(len(self.store.read()[1]['data']['outbox']),1)
 
 class DispatchCapacityTests(Fixture):
+    def test_four_dispatches_reserve_monthly_minutes(self):
+        self.source.rows=[row(i) for i in range(1,81)]
+        self.listener.check()
+        class Accepted:
+            def send(self,p):return 'accepted'
+        for _ in range(4):
+            self.listener.deliver(Accepted(),daily_runs=4,monthly_minutes=60)
+        state=self.store.read()[1]['data']
+        self.assertEqual(state['dispatch_budget']['attempts'],4)
+        self.assertEqual(state['monthly_dispatch_budget']['reserved_minutes'],60)
+        self.assertFalse(self.listener.deliver(Accepted(),daily_runs=4,monthly_minutes=60))
     def test_second_dispatch_is_allowed_before_noon_when_budget_remains(self):
         self.now=NOW.replace(hour=11)
         config=json.loads(Path('operations.json').read_text())
