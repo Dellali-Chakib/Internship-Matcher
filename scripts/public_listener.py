@@ -15,10 +15,7 @@ def daily_dispatch_limit(config):
     return config['max_daily_private_runs']
 
 def main():
-    upgrade=os.getenv('CAPACITY_UPGRADE_ENABLED')=='true'
-    if upgrade and os.getenv('ACCOUNT_SPENDING_STOP_CONFIRMED')!='true':
-        print(json.dumps({'status':'capacity_upgrade_requires_spending_stop_confirmation'}));return 6
-    config=json.loads(Path('capacity-optimized.json' if upgrade else 'operations.json').read_text())
+    config=json.loads(Path('operations.json').read_text())
     if os.getenv('PHASE11_PRODUCTION_ENABLED')!='true' or not all(config.get(k) is True for k in ['production_enabled','cloud_execution_authorized','remote_writes_authorized','free_allowances_verified','account_spending_stop_verified']):print(json.dumps({'status':'production_disabled','remote_calls':0}));return 6
     try:
         now=datetime.now(UTC);event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text());validate_event(event,os.environ,now,'public',allow_production=True)
@@ -45,7 +42,7 @@ def main():
             elif config.get('dispatch_authentication')=='fine_grained_pat':dispatch_token=os.environ.get('PRIVATE_DISPATCH_TOKEN')
             transport=WorkflowDispatch(clock=lambda:datetime.now(UTC),enabled=True,authorized=True,token=dispatch_token)
             result['deliveries']=listener.deliver(transport,daily_runs=daily_dispatch_limit(config),
-                monthly_minutes=config['max_private_minutes_per_month'] if upgrade else None,
+                monthly_minutes=config.get('max_private_minutes_per_month'),
                 reserved_minutes_per_run=config['estimated_minutes_per_run'])
         else:result['dispatch']='disabled_pending_risk_acceptance'
         print(json.dumps(result))
