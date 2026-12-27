@@ -42,7 +42,7 @@ class ListenerTests(Fixture):
             other.check()
             self.assertEqual(len(other.deliver(Transport())),count)
             self.now+=timedelta(minutes=6)
-        with self.assertRaises(OpsError):other.deliver(Transport(),daily_runs=5)
+        with self.assertRaises(OpsError):other.deliver(Transport(),daily_runs=0)
 
     def test_initial_fresh_queue(self):self.assertEqual(self.listener.check()['queued'],1)
     def test_independent_runner_restore(self):self.listener.check();self.assertEqual(len(self.backend().read()[1]['data']['queue']),1)
@@ -222,4 +222,4 @@ class DispatchCapacityTests(Fixture):
         self.listener.deliver(Accepted(),daily_runs=daily_runs)
         self.assertEqual(len(set(calls)),2)
         self.assertEqual(self.store.read()[1]['data']['dispatch_budget']['attempts'],2)
-        self.assertNotIn('monthly_dispatch_budget',self.store.read()[1]['data'])
+        self.assertEqual(self.store.read()[1]['data']['monthly_dispatch_budget']['reserved_minutes'],30)
