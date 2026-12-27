@@ -13,3 +13,6 @@ UTC month boundary unless earlier project usage is known, because older daily
 counters did not retain the whole month's history. Configure both repositories
 together. GitHub's account billing dashboard remains the source of truth for
 shared usage and storage.
+The private worker pins a reviewed public source revision. Update its
+`PHASE7_PUBLIC_CODE_REVISION` Actions variable to the reviewed public commit
+with the monthly state validator before activating the upgrade.
