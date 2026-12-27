@@ -45,7 +45,7 @@ def main():
             elif config.get('dispatch_authentication')=='fine_grained_pat':dispatch_token=os.environ.get('PRIVATE_DISPATCH_TOKEN')
             transport=WorkflowDispatch(clock=lambda:datetime.now(UTC),enabled=True,authorized=True,token=dispatch_token)
             result['deliveries']=listener.deliver(transport,daily_runs=daily_dispatch_limit(config),
-                monthly_minutes=config.get('max_private_minutes_per_month',1800),
+                monthly_minutes=config['max_private_minutes_per_month'] if upgrade else None,
                 reserved_minutes_per_run=config['estimated_minutes_per_run'])
         else:result['dispatch']='disabled_pending_risk_acceptance'
         print(json.dumps(result))
