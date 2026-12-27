@@ -193,6 +193,13 @@ class MixedBatchExpiryTests(Fixture):
         p=self.payload();self.listener.receipt({'schema_version':1,'batch_id':p['batch_id'],'received_at':self.now.isoformat(),'next_wake_at':None});self.now+=timedelta(seconds=200);self.listener.check();self.assertFalse(self.listener.due());self.assertEqual(len(self.store.read()[1]['data']['outbox']),1)
 
 class DispatchCapacityTests(Fixture):
+    def test_default_policy_has_no_daily_dispatch_ceiling(self):
+        self.source.rows=[row(i) for i in range(1,121)]
+        self.listener.check()
+        class Accepted:
+            def send(self,p):return 'accepted'
+        for _ in range(5):self.assertEqual(len(self.listener.deliver(Accepted())),1)
+        self.assertEqual(self.store.read()[1]['data']['dispatch_budget']['attempts'],5)
     def test_four_dispatches_reserve_monthly_minutes(self):
         self.source.rows=[row(i) for i in range(1,81)]
         self.listener.check()
