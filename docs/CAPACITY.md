@@ -1,18 +1,17 @@
 # Dispatch capacity
 
-The active `operations.json` retains two dispatches per UTC day. The optional
-`capacity-optimized.json` admits up to four, reserving 15 standard Linux minutes
-for each dispatch against an 1,800 minute UTC-month project envelope. The private
-worker has a matching optional policy. Existing daily dispatch counters are
-preserved; the monthly ledger seeds from the current day's counter on upgrade.
+`operations.json` is the public production policy. Dispatch is driven by fresh
+source work and durable retry deadlines. The account owner verified an account
+level $0 additional Actions spending budget; GitHub blocks paid overage. Public
+standard runners are eligible for free use, subject to GitHub's rules.
 
-The upgraded policy runs only when both Actions variables
-`CAPACITY_UPGRADE_ENABLED=true` and `ACCOUNT_SPENDING_STOP_CONFIRMED=true` are set.
-Confirm GitHub's account-level zero-additional-spend stop first. Activate at a
-UTC month boundary unless earlier project usage is known, because older daily
-counters did not retain the whole month's history. Configure both repositories
-together. GitHub's account billing dashboard remains the source of truth for
-shared usage and storage.
-The private worker pins a reviewed public source revision. Update its
-`PHASE7_PUBLIC_CODE_REVISION` Actions variable to the reviewed public commit
-with the monthly state validator before activating the upgrade.
+The listener records a conservative 15-minute reservation for each private
+workflow request. This counter is telemetry, not actual billing or an account
+wide balance. The public listener does not impose a development-era daily run
+or project-month cap. The private worker stops at its bounded job runtime and
+uses its own durable counters. An absent private run cannot confirm intake; the
+public outbox retains the work for bounded redelivery.
+
+The private workflow checks out a fixed, reviewed public source commit. Update
+that immutable dependency pin only when deploying a reviewed public library
+change. `PHASE11_PRODUCTION_ENABLED` remains the emergency pause switch.
