@@ -9,11 +9,11 @@ A Python pipeline that turns a fast-moving internship feed into a short list of 
 
 Newest first · Source age at the time of the last update.
 
-Last successful source check: 2027-01-01 15:59 UTC
+Last successful source check: 2027-01-01 22:07 UTC
 
-Last successful publication: 2027-01-01 15:59 UTC
+Last successful publication: 2027-01-01 22:07 UTC
 
-Age as of: 2027-01-01 15:59 UTC | Active opportunities: 0
+Age as of: 2027-01-01 22:07 UTC | Active opportunities: 0
 
 Status: Source verified
 
